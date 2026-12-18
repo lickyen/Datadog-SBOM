@@ -1,1 +1,37 @@
+name: Convert SBOM JSON to CSV
 
+on:
+  workflow_dispatch:
+
+jobs:
+  convert-sbom:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Convert SBOM JSON to CSV
+        run: |
+          jq -r '
+            ["Name","Version","Type","Group","PURL","License"],
+            (
+              .components[] |
+              [
+                (.name // ""),
+                (.version // ""),
+                (.type // ""),
+                (.group // ""),
+                (.purl // ""),
+                ([.licenses[]? |
+                  (.license.id // .license.name // .expression // "")
+                ] | join("; "))
+              ]
+            ) | @csv
+          ' bom.json > sbom-report.csv
+
+      - name: Upload CSV Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: SBOM-CSV-Report
+          path: sbom-report.csv
